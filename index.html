@@ -9,6 +9,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Klang">
 <meta name="theme-color" content="#141414">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -20,7 +23,8 @@ header{background:var(--acc);color:var(--acc-ink);padding:20px 18px 0}
 h1{margin:0;font-size:40px;line-height:1.05;font-weight:700;letter-spacing:-.02em}
 header p{margin:4px 0 14px;opacity:.9}
 nav{display:flex;gap:6px}
-nav button{flex:1;font:inherit;font-size:14px;font-weight:500;line-height:1.2;border:0;padding:10px 4px;border-radius:12px 12px 0 0;background:rgba(0,0,0,.15);color:inherit;min-height:48px}
+nav{gap:4px}
+nav button{flex:1;font:inherit;font-size:13px;font-weight:500;line-height:1.2;border:0;padding:10px 2px;border-radius:12px 12px 0 0;background:rgba(0,0,0,.15);color:inherit;min-height:48px}
 nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
 main{max-width:760px;margin:0 auto;padding:16px 16px 250px}
 section[hidden]{display:none}
@@ -86,6 +90,31 @@ li.panel{flex-direction:column;align-items:stretch;gap:8px;padding:6px 8px 14px}
 .trow span{width:48px;color:var(--mute);font-size:14px}
 .trow b{min-width:58px;font-variant-numeric:tabular-nums}
 .tr{width:100%;accent-color:var(--acc)}
+.recbox{display:flex;align-items:center;gap:16px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+.recbtn{flex:none;width:76px;height:76px;border-radius:50%;border:4px solid var(--line);background:var(--card);display:grid;place-items:center;padding:0}
+.recbtn span{width:44px;height:44px;border-radius:50%;background:#e5322d;transition:all .2s}
+.recbtn.on span{width:28px;height:28px;border-radius:6px}
+.recinfo{flex:1}
+.recinfo b{display:block;font-size:30px;font-variant-numeric:tabular-nums;line-height:1.1}
+.recinfo small{color:var(--mute);font-size:13px}
+.meter{height:8px;border-radius:4px;background:var(--line);margin:8px 0 4px;overflow:hidden}
+.meter i{display:block;height:100%;width:0;background:#2fa84f;transition:width .06s}
+.meter i.hot{background:#e5322d}
+.recpause{flex:none;width:52px;height:52px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:20px}
+.recpause[hidden]{display:none}
+.mode{margin-top:10px}
+.beats{display:flex;gap:10px;justify-content:center;padding:6px 0 10px}
+.beats i{width:18px;height:18px;border-radius:50%;background:var(--line);transition:background .05s}
+.beats i.acc{outline:2px solid var(--acc);outline-offset:2px}
+.beats i.on{background:var(--acc)}
+.big{font-size:40px;min-width:90px;text-align:center;font-variant-numeric:tabular-nums}
+.mute{color:var(--mute)}
+.btn.on{background:var(--acc);color:#fff}
+.str{min-width:60px;font-size:18px;font-weight:700}
+.eqrow{display:grid;grid-template-columns:70px 1fr 64px;align-items:center;gap:8px}
+.eqrow span{color:var(--mute);font-size:14px}
+.eqrow b{font-weight:500;font-size:14px;text-align:right;font-variant-numeric:tabular-nums}
+@media(prefers-reduced-motion:reduce){.recbtn span,.meter i,.beats i{transition:none}}
 .busy .art{animation:pulse 1s infinite alternate}
 @keyframes pulse{to{opacity:.35}}
 @media(prefers-reduced-motion:reduce){.busy .art{animation:none}}
@@ -101,6 +130,7 @@ li.panel{flex-direction:column;align-items:stretch;gap:8px;padding:6px 8px 14px}
     <button role="tab" id="t-music" aria-selected="false">Meine Musik</button>
     <button role="tab" id="t-fav" aria-selected="false">Favoriten</button>
     <button role="tab" id="t-video" aria-selected="false">Aus Video</button>
+    <button role="tab" id="t-studio" aria-selected="false">Studio</button>
   </nav>
 </header>
 
@@ -152,6 +182,30 @@ li.panel{flex-direction:column;align-items:stretch;gap:8px;padding:6px 8px 14px}
     <p class="note">✂ schneidet den Anfang oder das Ende weg, ＋ fügt den Ton zu „Meine Musik“ hinzu, ⤓ speichert ihn in der Dateien-App. Den Namen kannst du vorher antippen und ändern.</p>
   </section>
 
+  <section id="studio" hidden>
+    <h2 style="margin-top:4px">Aufnahme</h2>
+    <div class="recbox">
+      <button class="recbtn" id="recbtn" aria-label="Aufnahme starten"><span></span></button>
+      <div class="recinfo"><b id="rectime">0:00</b><div class="meter"><i id="meter"></i></div><small id="recstate">Tippe zum Aufnehmen</small></div>
+      <button class="recpause" id="recpause" hidden aria-label="Pause">⏸</button>
+    </div>
+    <div class="small-btns mode"><button class="sbtn" data-recmode="voice">🎙 Sprache</button><button class="sbtn" data-recmode="music">🎻 Musik (unbearbeitet)</button></div>
+    <p class="note">Ohne Zeitlimit. Die Aufnahme wird laufend im Telefon gesichert und landet in „Meine Musik“ › Liste „Aufnahmen“ – dort auch zuschneiden, langsamer abspielen usw. Der Bildschirm bleibt dabei an; Klang währenddessen nicht verlassen, sonst stoppt iOS die Aufnahme (das Bisherige bleibt erhalten).</p>
+
+    <h2>Metronom</h2>
+    <div class="beats" id="beats"></div>
+    <div class="trow" style="justify-content:center"><button class="sbtn" id="bpmm" aria-label="Langsamer">−</button><b id="bpm" class="big">80</b><button class="sbtn" id="bpmp" aria-label="Schneller">+</button><span class="mute">BPM</span></div>
+    <input type="range" class="tr" id="bpmr" min="30" max="240" step="1" aria-label="Tempo">
+    <div class="small-btns" style="margin-top:8px"><button class="btn" id="mstart">▶ Start</button><button class="sbtn" id="tap">Tap</button><button class="sbtn" id="takt">Takt: 4</button></div>
+
+    <h2>Stimmton</h2>
+    <div class="small-btns" id="pitchA"></div>
+    <div class="small-btns" id="strings" style="margin-top:8px"></div>
+    <p class="note" id="tinfo" style="margin-top:8px"></p>
+    <div class="eqrow"><span>Lautstärke</span><input type="range" class="tr" id="tvol" min="0.05" max="1" step="0.05" aria-label="Lautstärke Stimmton"><b></b></div>
+    <p class="note">Quinten rein gestimmt (3:2) vom A aus. Metronom und Stimmton klingen auch, wenn der Stummschalter an ist.</p>
+  </section>
+
   <p class="note">Läuft auch bei gesperrtem Bildschirm weiter; Steuerung über den Sperrbildschirm. Senderdaten: radio-browser.info.</p>
 </main>
 
@@ -169,11 +223,25 @@ li.panel{flex-direction:column;align-items:stretch;gap:8px;padding:6px 8px 14px}
     <button class="tb" id="rate" aria-label="Tempo auf 1,0 zurücksetzen">1,0×</button>
     <button class="tb" id="faster" aria-label="Schneller">+</button>
     <button class="tb" id="ab" aria-label="A-B-Schleife">A–B</button>
+    <button class="tb" id="eqbtn" aria-label="Equalizer">EQ</button>
     <span id="abinfo"></span>
   </div>
   <div class="bar2"><span id="time"></span><button id="sleep">Schlaftimer: aus</button></div>
 </div>
 <div id="toast" role="status"></div>
+<div id="eqs" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="eqt">
+  <div class="sheet-in">
+    <h3 id="eqt">Equalizer</h3>
+    <div class="small-btns"><button class="sbtn" id="eqon">Equalizer: aus</button></div>
+    <div class="small-btns" id="eqpre"></div>
+    <div class="eqrow"><span>Bass</span><input type="range" class="tr" id="eqb" min="-12" max="12" step="1" aria-label="Bass"><b id="eqbv"></b></div>
+    <div class="eqrow"><span>Mitten</span><input type="range" class="tr" id="eqm" min="-12" max="12" step="1" aria-label="Mitten"><b id="eqmv"></b></div>
+    <div class="eqrow"><span>Höhen</span><input type="range" class="tr" id="eqh" min="-12" max="12" step="1" aria-label="Höhen"><b id="eqhv"></b></div>
+    <div class="eqrow"><span>Lauter</span><input type="range" class="tr" id="eqg" min="0" max="15" step="1" aria-label="Lauter"><b id="eqgv"></b></div>
+    <p class="note">Gilt für „Meine Musik“ (nicht fürs Radio). „Lauter“ hilft bei leisen WhatsApp-Aufnahmen; ein Begrenzer verhindert Übersteuern. Falls die Musik bei gesperrtem Bildschirm stoppt: Equalizer ausschalten.</p>
+    <div class="small-btns"><button class="btn" id="eqclose">Fertig</button></div>
+  </div>
+</div>
 <div id="trim" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="trimt">
   <div class="sheet-in">
     <h3 id="trimt">Zuschneiden</h3>
@@ -192,11 +260,14 @@ li.panel{flex-direction:column;align-items:stretch;gap:8px;padding:6px 8px 14px}
   </div>
 </div>
 <audio id="au" preload="none" playsinline></audio>
+<audio id="am" preload="none" playsinline></audio>
 
 <script>
 {
 const $=s=>document.getElementById(s);
-const au=$('au');
+const ar=$('au'),am=$('am');  // ar: Radio, am: eigene Musik (mit Equalizer)
+let au=ar;
+function useEl(el){if(au!==el){if(au===am)keepPos();au.pause();au=el}}
 const API='https://de1.api.radio-browser.info/json';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
@@ -210,7 +281,7 @@ let cur=null;           // {kind:'radio',st} | {kind:'music',id}
 let shuffle=store.get('klang-shuffle',false);
 
 /* Tabs */
-const tabs={radio:'t-radio',music:'t-music',fav:'t-fav',video:'t-video'};
+const tabs={radio:'t-radio',music:'t-music',fav:'t-fav',video:'t-video',studio:'t-studio'};
 function show(name){for(const k in tabs){$(k).hidden=k!==name;$(tabs[k]).setAttribute('aria-selected',k===name)}store.set('klang-tab',name)}
 for(const k in tabs)$(tabs[k]).onclick=()=>show(k);
 show(store.get('klang-tab','radio'));
@@ -260,7 +331,7 @@ $('sform').onsubmit=e=>{e.preventDefault();const q=$('q').value.trim();if(!q)ret
 
 function playStation(s){
   cur={kind:'radio',st:s};
-  au.src=s.url_resolved;ab={a:null,b:null};renderAB();applyRate();start();
+  useEl(ar);ar.src=s.url_resolved;ab={a:null,b:null};renderAB();applyRate();start();
   setNow(s.name.trim(),'Live-Radio',true);
   renderStations();renderFavs();renderTracks();
   fetch(`${API}/url/${s.stationuuid}`).catch(()=>{});  // zählt den Klick beim Verzeichnis
@@ -268,14 +339,16 @@ function playStation(s){
 
 /* Eigene Musik (IndexedDB) */
 let db=null;
-function openDB(){return new Promise(res=>{try{const r=indexedDB.open('klang',1);
-  r.onupgradeneeded=()=>r.result.createObjectStore('tracks',{keyPath:'id'});
+function openDB(){return new Promise(res=>{try{const r=indexedDB.open('klang',2);
+  r.onupgradeneeded=()=>{const d=r.result;
+    if(!d.objectStoreNames.contains('tracks'))d.createObjectStore('tracks',{keyPath:'id'});
+    if(!d.objectStoreNames.contains('rec'))d.createObjectStore('rec',{keyPath:'k'})};
   r.onsuccess=()=>res(r.result);r.onerror=()=>res(null)}catch{res(null)}})}
 const tx=(mode)=>db.transaction('tracks',mode).objectStore('tracks');
 const dbPut=t=>{if(db){try{tx('readwrite').put(t)}catch{}}};
 const dbDel=id=>{if(db){try{tx('readwrite').delete(id)}catch{}}};
 async function loadTracks(){db=await openDB();if(!db){renderTracks();return}
-  const r=tx('readonly').getAll();r.onsuccess=()=>{tracks=r.result.sort((a,b)=>a.added-b.added);renderTracks()}}
+  const r=tx('readonly').getAll();r.onsuccess=()=>{tracks=r.result.sort((a,b)=>a.added-b.added);renderTracks();recoverRecordings()}}
 
 let playlists=store.get('klang-lists',[]);   // {id,name,ids:[]}
 let view=store.get('klang-view','all');      // 'all' oder Listen-ID
@@ -291,10 +364,10 @@ function viewTracks(){
   return list}
 
 let addN=0;
-function addTrack(blob,name,type){
+function addTrack(blob,name,type,toView=true){
   const t={id:Date.now()+'-'+Math.random().toString(36).slice(2),name,type,blob,added:Date.now()+addN++};
   tracks.push(t);dbPut(t);
-  const pl=playlists.find(p=>p.id===view);if(pl){pl.ids.push(t.id);saveLists()}
+  const pl=toView&&playlists.find(p=>p.id===view);if(pl){pl.ids.push(t.id);saveLists()}
   return t}
 $('files').onchange=async e=>{
   const fl=[...e.target.files];
@@ -380,9 +453,10 @@ function playTrack(id,fresh){
   cur={kind:'music',id};ab={a:null,b:null};renderAB();
   if(objUrl)URL.revokeObjectURL(objUrl);
   objUrl=URL.createObjectURL(t.blob);
-  au.src=objUrl;applyRate();
+  useEl(am);am.src=objUrl;applyRate();
+  if(eq.on){eqInit();eqApply()}
   const p=positions[id];
-  if(p)au.addEventListener('loadedmetadata',()=>{if(cur?.id===id&&p<au.duration-5){au.currentTime=p;toast('Weiter bei '+fmt(p))}},{once:true});
+  if(p)am.addEventListener('loadedmetadata',()=>{if(cur?.id===id&&p<am.duration-5){am.currentTime=p;toast('Weiter bei '+fmt(p))}},{once:true});
   start();
   setNow(t.name,'Meine Musik',false);
   renderTracks();renderStations();renderFavs()}
@@ -394,7 +468,7 @@ function step(d){
   if(shuffle&&queue.length>1){do j=Math.floor(Math.random()*queue.length);while(j===i)}
   else j=(i+d+queue.length)%queue.length;
   playTrack(queue[j])}
-au.onended=()=>{if(cur?.kind!=='music')return;
+am.onended=()=>{if(cur?.kind!=='music')return;
   if(positions[cur.id]){delete positions[cur.id];savePos()}
   step(1)};
 
@@ -440,15 +514,15 @@ function setBtn(){$('play').textContent=au.paused?'▶':'⏸';$('play').setAttri
 function keepPos(){
   if(cur?.kind!=='music')return;const d=au.duration;
   if(isFinite(d)&&d>600&&au.currentTime>10&&au.currentTime<d-5){positions[cur.id]=au.currentTime;savePos()}}
-au.onplay=setBtn;
-au.onpause=()=>{setBtn();keepPos()};
-au.onwaiting=()=>{if(cur)$('time').textContent='Puffert …'};
-au.onerror=()=>{if(cur)toast(cur.kind==='radio'?'Dieser Stream funktioniert gerade nicht':'Diese Datei kann nicht abgespielt werden')};
+ar.onplay=setBtn;am.onplay=()=>{setBtn();if(eqNodes&&actx&&actx.state!=='running')actx.resume().catch(()=>{})};
+ar.onpause=am.onpause=e=>{if(e.target===au){setBtn();keepPos()}};
+ar.onwaiting=am.onwaiting=()=>{if(cur)$('time').textContent='Puffert …'};
+ar.onerror=am.onerror=e=>{if(cur&&e.target===au)toast(cur.kind==='radio'?'Dieser Stream funktioniert gerade nicht':'Diese Datei kann nicht abgespielt werden')};
 $('play').onclick=()=>{if(!cur){toast('Wähle zuerst einen Sender oder Titel');return}au.paused?start():au.pause()};
 $('prev').onclick=()=>{if(au.currentTime>3)au.currentTime=ab.a??0;else step(-1)};
 $('next').onclick=()=>step(1);
 let seeking=false,lastKeep=0;
-au.ontimeupdate=()=>{
+ar.ontimeupdate=am.ontimeupdate=e=>{if(e.target!==au)return;
   if(cur?.kind==='music'){const d=au.duration;
     if(ab.b!=null&&au.currentTime>=ab.b)au.currentTime=ab.a;
     $('time').textContent=`${fmt(au.currentTime)} / ${fmt(d)}`;
@@ -476,7 +550,7 @@ const setRate=r=>{rate=r;store.set('klang-rate',rate);applyRate()};
 $('slower').onclick=()=>{const i=rates.indexOf(rate);if(i>0)setRate(rates[i-1])};
 $('faster').onclick=()=>{const i=rates.indexOf(rate);if(i<rates.length-1)setRate(rates[i+1])};
 $('rate').onclick=()=>setRate(1);
-au.addEventListener('loadedmetadata',applyRate);
+am.addEventListener('loadedmetadata',applyRate);
 applyRate();
 
 /* A-B-Schleife */
@@ -527,7 +601,7 @@ const MP4={
     if(!stsd||!stts||!stsz||!stsc||!stco||!ts)throw new Error('codec');
     if(MP4.str(dv,stsd.c+12)!=='mp4a')throw new Error('codec');
     const fixed=dv.getUint32(stsz.c+4),n=dv.getUint32(stsz.c+8);
-    if(!n)throw new Error('codec');
+    if(!n)return MP4.parseFrag(file,dv,moov,trak,ts,stsd);
     const sizes=new Uint32Array(n),offs=new Float64Array(n),durs=new Uint32Array(n);
     for(let i=0;i<n;i++)sizes[i]=fixed||dv.getUint32(stsz.c+12+i*4);
     // Dauer jedes Blocks (stts)
@@ -547,6 +621,43 @@ const MP4={
       for(let m=0;m<sc[j].per&&si<n;m++,si++){offs[si]=o;o+=sizes[si];if(o>file.size)throw new Error('broken')}}
     if(si<n)throw new Error('broken');
     return {file,ts,n,sizes,offs,durs,stsd:new Uint8Array(dv.buffer.slice(stsd.s,stsd.e))}},
+  // Fragmentierte MP4 (z. B. Aufnahmen aus Safari): Blöcke stehen in moof/traf/trun
+  async parseFrag(file,dv,moov,trak,ts,stsd){
+    const tk=MP4.find(dv,trak,'tkhd');if(!tk)throw new Error('codec');
+    const tid=dv.getUint8(tk.c)===1?dv.getUint32(tk.c+20):dv.getUint32(tk.c+12);
+    let dDur=0,dSize=0;
+    const mvex=MP4.boxes(dv,moov.c,moov.e).find(b=>b.type==='mvex');
+    if(mvex)for(const t of MP4.boxes(dv,mvex.c,mvex.e))if(t.type==='trex'&&dv.getUint32(t.c+4)===tid){dDur=dv.getUint32(t.c+12);dSize=dv.getUint32(t.c+16)}
+    const S=[],O=[],D=[];let pos=0;
+    while(pos+8<=file.size){
+      const hv=new DataView(await file.slice(pos,pos+16).arrayBuffer());
+      let size=hv.getUint32(0),hdr=8;const type=MP4.str(hv,4);
+      if(size===1){size=Number(hv.getBigUint64(8));hdr=16}else if(size===0)size=file.size-pos;
+      if(size<hdr)break;
+      if(type==='moof'){
+        const mv=new DataView(await file.slice(pos,pos+size).arrayBuffer()),moof=MP4.boxes(mv,0,mv.byteLength)[0];
+        for(const tr of MP4.boxes(mv,moof.c,moof.e).filter(b=>b.type==='traf')){
+          const kids=MP4.boxes(mv,tr.c,tr.e),th=kids.find(b=>b.type==='tfhd');if(!th||mv.getUint32(th.c+4)!==tid)continue;
+          const tf=mv.getUint32(th.c)&0xffffff;let q=th.c+8,base=pos,fd=dDur,fs=dSize;
+          if(tf&1){base=Number(mv.getBigUint64(q));q+=8}
+          if(tf&2)q+=4;
+          if(tf&8){fd=mv.getUint32(q);q+=4}
+          if(tf&0x10){fs=mv.getUint32(q);q+=4}
+          for(const ru of kids.filter(b=>b.type==='trun')){
+            const rf=mv.getUint32(ru.c)&0xffffff,cnt=mv.getUint32(ru.c+4);let r=ru.c+8,o=base;
+            if(rf&1){o=base+mv.getInt32(r);r+=4}
+            if(rf&4)r+=4;
+            for(let i=0;i<cnt;i++){
+              let d=fd,s=fs;
+              if(rf&0x100){d=mv.getUint32(r);r+=4}
+              if(rf&0x200){s=mv.getUint32(r);r+=4}
+              if(rf&0x400)r+=4;
+              if(rf&0x800)r+=4;
+              if(o+s>file.size)break;
+              S.push(s);O.push(o);D.push(d);o+=s}}}}
+      pos+=size}
+    if(!S.length)throw new Error('codec');
+    return {file,ts,n:S.length,sizes:Uint32Array.from(S),offs:Float64Array.from(O),durs:Uint32Array.from(D),stsd:new Uint8Array(dv.buffer.slice(stsd.s,stsd.e))}},
   // Neue M4A-Datei aus den Blöcken i0 … i1-1 bauen
   build(p,i0,i1){
     const n=i1-i0;if(n<1)throw new Error('short');
@@ -706,6 +817,155 @@ $('tok').onclick=async()=>{
   try{const r=await trimBlob(c.blob,c.s,c.e);closeTrim();c.done(r)}
   catch{toast('Zuschneiden nicht möglich')}
   finally{$('tok').disabled=false}};
+
+/* Web Audio (Metronom, Stimmton, Equalizer, Pegelanzeige) */
+let actx=null;
+function ac(){
+  if(!actx)actx=new (window.AudioContext||window.webkitAudioContext)();
+  if(actx.state!=='running')actx.resume().catch(()=>{});
+  try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}  // iOS: auch bei Stummschalter hörbar
+  return actx}
+
+/* Equalizer (nur „Meine Musik“) */
+let eq=store.get('klang-eq',{on:false,b:0,m:0,h:0,g:0}),eqNodes=null;
+const eqPresets={Neutral:[0,0,0,0],Sprache:[-6,4,3,6],'Mehr Bass':[6,0,1,0],'Leise Aufnahme':[0,2,2,10],Hell:[-2,1,6,0]};
+function eqInit(){
+  if(eqNodes)return;const c=ac();
+  const src=c.createMediaElementSource(am),f=(type,fr,q)=>{const n=c.createBiquadFilter();n.type=type;n.frequency.value=fr;if(q)n.Q.value=q;return n};
+  const lo=f('lowshelf',150),mid=f('peaking',1500,0.9),hi=f('highshelf',5000),gain=c.createGain(),lim=c.createDynamicsCompressor();
+  lim.threshold.value=-1;lim.knee.value=0;lim.ratio.value=20;lim.attack.value=0.003;lim.release.value=0.15;
+  src.connect(lo).connect(mid).connect(hi).connect(gain).connect(lim).connect(c.destination);
+  eqNodes={lo,mid,hi,gain}}
+function eqApply(){
+  const on=eq.on;
+  if(eqNodes){eqNodes.lo.gain.value=on?eq.b:0;eqNodes.mid.gain.value=on?eq.m:0;eqNodes.hi.gain.value=on?eq.h:0;eqNodes.gain.gain.value=on?10**(eq.g/20):1}
+  $('eqbtn').classList.toggle('on',on);$('eqon').textContent='Equalizer: '+(on?'an':'aus');$('eqon').classList.toggle('on',on);
+  for(const k of ['b','m','h','g']){$('eq'+k).value=eq[k];$('eq'+k+'v').textContent=(eq[k]>0?'+':'')+eq[k]+' dB'}
+  store.set('klang-eq',eq)}
+$('eqbtn').onclick=()=>{$('eqs').hidden=false};
+$('eqclose').onclick=()=>{$('eqs').hidden=true};
+$('eqs').addEventListener('click',e=>{if(e.target.id==='eqs')$('eqs').hidden=true;
+  const p=e.target.closest('[data-pre]');if(p){[eq.b,eq.m,eq.h,eq.g]=eqPresets[p.dataset.pre];eq.on=p.dataset.pre!=='Neutral';if(eq.on)eqInit();eqApply()}});
+$('eqon').onclick=()=>{eq.on=!eq.on;if(eq.on)eqInit();eqApply()};
+for(const k of ['b','m','h','g'])$('eq'+k).oninput=e=>{eq[k]=+e.target.value;if(!eq.on){eq.on=true;eqInit()}eqApply()};
+$('eqpre').innerHTML=Object.keys(eqPresets).map(k=>`<button class="sbtn" data-pre="${esc(k)}">${esc(k)}</button>`).join('');
+eqApply();
+
+/* Aufnahme – ohne Zeitlimit, Stücke werden laufend im Telefon gesichert */
+const recTypes=['audio/mp4;codecs=mp4a.40.2','audio/mp4','audio/webm;codecs=opus','audio/webm'];
+let rec=null,recMode=store.get('klang-recmode','voice'),wl=null;
+const recName=d=>'Aufnahme '+d.toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'})+', '+d.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
+const recStore=m=>db?db.transaction('rec',m).objectStore('rec'):null;
+async function lockScreen(){try{if(navigator.wakeLock)wl=await navigator.wakeLock.request('screen')}catch{}}
+function ensureList(name){let p=playlists.find(x=>x.name===name);if(!p){p={id:'pl'+Date.now(),name,ids:[]};playlists.push(p)}return p}
+async function saveRecording(chunks,type,name,sid){
+  let blob=new Blob(chunks,{type:(type||'audio/mp4').split(';')[0]});
+  if(!blob.size)return null;
+  try{const r=await MP4.extract(blob);blob=r.blob}catch{}   // in normale M4A umwandeln (Länge, Spulen, Zuschneiden)
+  const t=addTrack(blob,name,blob.type,false);
+  ensureList('Aufnahmen').ids.push(t.id);saveLists();
+  const s=recStore('readwrite');if(s&&sid)try{s.delete(IDBKeyRange.bound(sid+'-',sid+'-￿'))}catch{}
+  renderTracks();return t}
+function recUI(){
+  const on=!!rec,paused=rec?.mr.state==='paused';
+  $('recbtn').classList.toggle('on',on);$('recbtn').setAttribute('aria-label',on?'Aufnahme beenden':'Aufnahme starten');
+  $('recpause').hidden=!on;$('recpause').textContent=paused?'▶':'⏸';$('recpause').setAttribute('aria-label',paused?'Fortsetzen':'Pause');
+  $('recstate').textContent=!on?'Tippe zum Aufnehmen':paused?'Pausiert':'Nimmt auf … Bildschirm bleibt an';
+  document.querySelectorAll('[data-recmode]').forEach(b=>{b.classList.toggle('on',b.dataset.recmode===recMode);b.disabled=on});
+  if(!on){$('rectime').textContent='0:00';$('meter').style.width='0'}}
+function recTick(){
+  if(!rec)return;
+  const t=rec.acc+(rec.mr.state==='recording'?performance.now()-rec.t0:0);
+  const s=Math.floor(t/1000);$('rectime').textContent=s>=3600?`${Math.floor(s/3600)}:${String(Math.floor(s%3600/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`:fmt(s);
+  if(rec.an){rec.an.getFloatTimeDomainData(rec.buf);let m=0;for(const v of rec.buf)m=Math.max(m,Math.abs(v));
+    $('meter').style.width=Math.min(100,Math.round(Math.sqrt(m)*100))+'%';$('meter').classList.toggle('hot',m>0.95)}
+  requestAnimationFrame(recTick)}
+async function startRec(){
+  if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){toast('Aufnehmen wird hier nicht unterstützt');return}
+  const music=recMode==='music';let stream;
+  try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:!music,noiseSuppression:!music,autoGainControl:!music}})}
+  catch{toast('Kein Zugriff aufs Mikrofon – bitte in den Einstellungen erlauben');return}
+  au.pause();
+  const type=recTypes.find(t=>MediaRecorder.isTypeSupported(t))||'';
+  let mr;try{mr=new MediaRecorder(stream,type?{mimeType:type,audioBitsPerSecond:music?192000:96000}:undefined)}catch{mr=new MediaRecorder(stream)}
+  const sid='r'+Date.now(),started=new Date(),name=recName(started),chunks=[],mtype=mr.mimeType||type||'audio/mp4';let seq=0;
+  rec={mr,stream,sid,t0:performance.now(),acc:0};
+  try{const c=ac(),src=c.createMediaStreamSource(stream),an=c.createAnalyser();an.fftSize=1024;src.connect(an);rec.an=an;rec.src=src;rec.buf=new Float32Array(an.fftSize)}catch{}
+  mr.ondataavailable=e=>{if(!e.data||!e.data.size)return;chunks.push(e.data);
+    const s=recStore('readwrite');if(s)try{s.put({k:sid+'-'+String(seq++).padStart(8,'0'),sid,name,type:mtype,data:e.data})}catch{}};
+  mr.onstop=async()=>{
+    const r=rec;rec=null;stream.getTracks().forEach(t=>t.stop());try{r?.src?.disconnect()}catch{}
+    try{wl&&wl.release()}catch{};wl=null;recUI();
+    const t=await saveRecording(chunks,mtype,name,sid);
+    toast(t?'Aufnahme gespeichert – in „Meine Musik“ › Aufnahmen':'Aufnahme war leer')};
+  stream.getAudioTracks()[0].onended=()=>{if(mr.state!=='inactive')mr.stop()};
+  mr.start(2000);lockScreen();recUI();recTick()}
+$('recbtn').onclick=()=>{if(rec){if(rec.mr.state!=='inactive')rec.mr.stop()}else startRec()};
+$('recpause').onclick=()=>{if(!rec)return;
+  if(rec.mr.state==='recording'){rec.mr.pause();rec.acc+=performance.now()-rec.t0}
+  else if(rec.mr.state==='paused'){rec.mr.resume();rec.t0=performance.now()}
+  recUI()};
+document.querySelectorAll('[data-recmode]').forEach(b=>b.onclick=()=>{recMode=b.dataset.recmode;store.set('klang-recmode',recMode);recUI()});
+document.addEventListener('visibilitychange',()=>{
+  if(!rec)return;
+  if(document.hidden){try{rec.mr.requestData()}catch{}}
+  else{if(rec.mr.state==='inactive')return;lockScreen()}});
+window.addEventListener('pagehide',()=>{if(rec)try{rec.mr.requestData()}catch{}});
+// Abgebrochene Aufnahmen (App geschlossen, Akku leer …) beim nächsten Start retten
+async function recoverRecordings(){
+  const s=recStore('readonly');if(!s)return;
+  const r=s.getAll();r.onsuccess=async()=>{
+    const by={};for(const c of r.result)(by[c.sid]=by[c.sid]||[]).push(c);
+    let n=0;for(const sid in by){const cs=by[sid].sort((a,b)=>a.k<b.k?-1:1);
+      if(await saveRecording(cs.map(c=>c.data),cs[0].type,cs[0].name+' (gerettet)',sid))n++}
+    if(n)toast(`${n} unterbrochene Aufnahme${n>1?'n':''} gerettet`)}}
+recUI();
+
+/* Metronom */
+let bpm=store.get('klang-bpm',80),takt=store.get('klang-takt',4),mOn=false,nextT=0,beatI=0,mTimer=null,taps=[];
+function click(t,acc){const c=ac(),o=c.createOscillator(),g=c.createGain();
+  o.frequency.value=acc?1760:1100;g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(acc?1:0.6,t+0.002);
+  g.gain.exponentialRampToValueAtTime(0.0001,t+0.05);o.connect(g).connect(c.destination);o.start(t);o.stop(t+0.06)}
+function flash(b){if(!mOn)return;document.querySelectorAll('#beats i').forEach((d,i)=>d.classList.toggle('on',i===b))}
+function sched(){const c=ac();
+  while(nextT<c.currentTime+0.12){const b=beatI;click(nextT,takt>1&&b===0);
+    setTimeout(()=>flash(b),Math.max(0,(nextT-c.currentTime)*1000));nextT+=60/bpm;beatI=(beatI+1)%takt}}
+function mRender(){
+  $('bpm').textContent=bpm;$('bpmr').value=bpm;$('takt').textContent='Takt: '+(takt===1?'ohne Betonung':takt);
+  $('beats').innerHTML=Array.from({length:takt},(_,i)=>`<i class="${i===0&&takt>1?'acc':''}"></i>`).join('');
+  $('mstart').textContent=mOn?'■ Stopp':'▶ Start';$('mstart').classList.toggle('on',mOn)}
+const setBpm=v=>{bpm=Math.max(30,Math.min(240,Math.round(v)));store.set('klang-bpm',bpm);mRender()};
+$('mstart').onclick=()=>{
+  if(mOn){mOn=false;clearInterval(mTimer);mRender();return}
+  const c=ac();mOn=true;nextT=c.currentTime+0.08;beatI=0;mTimer=setInterval(sched,25);sched();mRender()};
+$('bpmm').onclick=()=>setBpm(bpm-1);$('bpmp').onclick=()=>setBpm(bpm+1);
+$('bpmr').oninput=e=>setBpm(+e.target.value);
+$('takt').onclick=()=>{takt=takt>=7?1:takt+1;store.set('klang-takt',takt);beatI=0;mRender()};
+$('tap').onclick=()=>{const t=performance.now();taps=taps.filter(x=>t-x<2500);taps.push(t);
+  if(taps.length>=2){const d=(taps[taps.length-1]-taps[0])/(taps.length-1);setBpm(60000/d)}};
+mRender();
+
+/* Stimmton (Quinten rein gestimmt, 3:2) */
+let aHz=store.get('klang-a',442),tVol=store.get('klang-tvol',0.5),tone=null;
+const strings={G:-2,D:-1,A:0,E:1},freq=s=>aHz*1.5**strings[s];
+function tRender(){
+  $('pitchA').innerHTML=[415,440,441,442,443].map(f=>`<button class="sbtn ${f===aHz?'on':''}" data-a="${f}">A = ${f}</button>`).join('');
+  $('strings').innerHTML=Object.keys(strings).map(s=>`<button class="sbtn str ${tone?.s===s?'on':''}" data-str="${s}">${s}</button>`).join('');
+  $('tinfo').textContent=tone?`${tone.s}: ${freq(tone.s).toFixed(1).replace('.',',')} Hz – nochmal tippen zum Stoppen`:'Saite antippen, um den Ton zu hören';
+  $('tvol').value=tVol}
+function toneStop(){if(!tone)return;const c=ac(),t=tone;t.g.gain.setTargetAtTime(0,c.currentTime,0.05);setTimeout(()=>t.o.stop(),300);tone=null}
+function toneStart(s){const c=ac();
+  if(tone){tone.o.frequency.setTargetAtTime(freq(s),c.currentTime,0.01);tone.s=s;return}
+  const o=c.createOscillator(),g=c.createGain();
+  o.setPeriodicWave(c.createPeriodicWave(new Float32Array([0,0,0,0,0]),new Float32Array([0,1,0.45,0.25,0.12])));
+  o.frequency.value=freq(s);g.gain.value=0;g.gain.setTargetAtTime(tVol*0.5,c.currentTime,0.05);
+  o.connect(g).connect(c.destination);o.start();tone={o,g,s}}
+$('strings').onclick=e=>{const b=e.target.closest('[data-str]');if(!b)return;
+  if(tone?.s===b.dataset.str)toneStop();else toneStart(b.dataset.str);tRender()};
+$('pitchA').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;aHz=+b.dataset.a;store.set('klang-a',aHz);
+  if(tone)tone.o.frequency.setTargetAtTime(freq(tone.s),ac().currentTime,0.01);tRender()};
+$('tvol').oninput=e=>{tVol=+e.target.value;store.set('klang-tvol',tVol);if(tone)tone.g.gain.setTargetAtTime(tVol*0.5,ac().currentTime,0.03)};
+tRender();
 
 /* Schlaftimer */
 const sleeps=[0,15,30,60];let si=0,sleepT=null;
