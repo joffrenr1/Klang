@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Klang – Radio &amp; Musik</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Klang">
+<meta name="theme-color" content="#141414">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbfaf8,#141414);--card:light-dark(#fff,#1f1f1f);--ink:light-dark(#141414,#f4f1ec);--mute:light-dark(#6b6660,#a29c94);--line:light-dark(#e6e1da,#2e2e2e);--acc:#ff5a36;--acc-ink:#fff}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Space Grotesk",system-ui,sans-serif;overflow-x:clip;padding-top:env(safe-area-inset-top)}
+header{background:var(--acc);color:var(--acc-ink);padding:20px 18px 0}
+h1{margin:0;font-size:40px;line-height:1.05;font-weight:700;letter-spacing:-.02em}
+header p{margin:4px 0 14px;opacity:.9}
+nav{display:flex;gap:6px}
+nav button{flex:1;font:inherit;font-weight:500;border:0;padding:12px;border-radius:12px 12px 0 0;background:rgba(0,0,0,.15);color:inherit;min-height:48px}
+nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
+main{max-width:760px;margin:0 auto;padding:16px 16px 200px}
+section[hidden]{display:none}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+input[type=search]{flex:1;font:inherit;font-size:16px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);min-height:48px}
+button{font:inherit;cursor:pointer}
+.btn{border:0;border-radius:12px;padding:12px 16px;background:var(--ink);color:var(--bg);font-weight:500;min-height:48px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:12px 0 4px;scrollbar-width:none}
+.chip{flex:none;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:8px 14px;min-height:40px}
+.chip.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+h2{font-size:15px;color:var(--mute);font-weight:500;margin:18px 0 8px}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;align-items:center;gap:12px;padding:10px 8px;border-bottom:1px solid var(--line);border-radius:10px}
+li.playing{background:color-mix(in srgb,var(--acc) 14%,transparent)}
+.art{flex:none;width:46px;height:46px;border-radius:10px;background:var(--line);display:grid;place-items:center;font-weight:700;color:var(--mute);overflow:hidden}
+.art img{width:100%;height:100%;object-fit:cover}
+.meta{flex:1;overflow:hidden;cursor:pointer}
+.meta b{display:block;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.meta small{color:var(--mute);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}
+.ic{flex:none;border:0;background:none;color:var(--mute);width:44px;height:44px;border-radius:10px;font-size:20px}
+.ic.fav{color:var(--acc)}
+.empty{color:var(--mute);padding:20px 4px}
+.drop{display:block;border:2px dashed var(--line);border-radius:16px;padding:22px;text-align:center;cursor:pointer;background:var(--card)}
+.drop b{display:block;font-size:18px}
+.drop small{color:var(--mute)}
+.drop input{display:none}
+#player{position:fixed;left:0;right:0;bottom:0;background:var(--ink);color:var(--bg);padding:12px 16px calc(12px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px}
+#player .top{display:flex;align-items:center;gap:12px;max-width:760px;margin:0 auto;width:100%}
+#player .art{background:var(--acc);color:#fff}
+#player .meta small{color:color-mix(in srgb,var(--bg) 65%,transparent)}
+.pb{border:0;background:none;color:inherit;width:48px;height:48px;border-radius:50%;font-size:22px;display:grid;place-items:center}
+.pb.main{background:var(--acc);color:#fff;width:56px;height:56px}
+.pb:disabled{opacity:.3}
+#seek{width:100%;max-width:760px;margin:0 auto;accent-color:var(--acc)}
+.bar2{display:flex;justify-content:space-between;max-width:760px;margin:0 auto;width:100%;font-size:13px;opacity:.75}
+#sleep{background:none;border:0;color:inherit;font-size:13px;padding:4px 0;min-height:32px}
+.live{display:inline-block;background:var(--acc);color:#fff;border-radius:4px;padding:0 6px;font-size:12px;margin-inline-end:6px}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.note{font-size:13px;color:var(--mute);margin-top:18px}
+#toast{position:fixed;left:50%;bottom:170px;transform:translateX(-50%);background:var(--acc);color:#fff;padding:10px 16px;border-radius:12px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;text-align:center}
+#toast.show{opacity:1}
+@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Klang</h1>
+  <p>Radio aus aller Welt und deine eigene Musik</p>
+  <nav role="tablist">
+    <button role="tab" id="t-radio" aria-selected="true">Radio</button>
+    <button role="tab" id="t-music" aria-selected="false">Meine Musik</button>
+    <button role="tab" id="t-fav" aria-selected="false">Favoriten</button>
+  </nav>
+</header>
+
+<main>
+  <section id="radio">
+    <form class="row" id="sform">
+      <input type="search" id="q" placeholder="Sender suchen, z. B. Klassik, Salsa, rbb" autocomplete="off">
+      <button class="btn" type="submit">Suchen</button>
+    </form>
+    <div class="chips" id="chips"></div>
+    <h2 id="rtitle">Beliebte Sender</h2>
+    <ul id="rlist"><li class="empty">Lädt …</li></ul>
+  </section>
+
+  <section id="music" hidden>
+    <label class="drop">
+      <input type="file" id="files" accept="audio/*" multiple>
+      <b>+ Musik hinzufügen</b>
+      <small>MP3, M4A, WAV … aus der Dateien-App. Die Titel bleiben in der App gespeichert.</small>
+    </label>
+    <h2 id="mcount">Bibliothek</h2>
+    <ul id="mlist"></ul>
+    <div class="row" style="margin-top:12px">
+      <button class="chip" id="shuffle">Zufällig: aus</button>
+    </div>
+  </section>
+
+  <section id="fav" hidden>
+    <h2>Gespeicherte Sender</h2>
+    <ul id="flist"></ul>
+  </section>
+
+  <p class="note">Läuft auch bei gesperrtem Bildschirm weiter; Steuerung über den Sperrbildschirm. Senderdaten: radio-browser.info.</p>
+</main>
+
+<div id="player">
+  <div class="top">
+    <div class="art" id="part">♪</div>
+    <div class="meta"><b id="ptitle">Nichts läuft</b><small id="psub">Wähle einen Sender oder einen Titel</small></div>
+    <button class="pb" id="prev" aria-label="Zurück" disabled>⏮</button>
+    <button class="pb main" id="play" aria-label="Abspielen">▶</button>
+    <button class="pb" id="next" aria-label="Weiter" disabled>⏭</button>
+  </div>
+  <input type="range" id="seek" min="0" max="100" value="0" step="0.1" hidden aria-label="Position">
+  <div class="bar2"><span id="time"></span><button id="sleep">Schlaftimer: aus</button></div>
+</div>
+<div id="toast" role="status"></div>
+<audio id="au" preload="none" playsinline></audio>
+
+<script>
+{
+const $=s=>document.getElementById(s);
+const au=$('au');
+const API='https://de1.api.radio-browser.info/json';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+const toast=m=>{const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('show'),2200)};
+
+let favs=store.get('klang-favs',[]);
+let stations=[];
+let tracks=[];          // {id,name,type,blob,url}
+let cur=null;           // {kind:'radio',st} | {kind:'music',i}
+let shuffle=store.get('klang-shuffle',false);
+
+/* Tabs */
+const tabs={radio:'t-radio',music:'t-music',fav:'t-fav'};
+function show(name){for(const k in tabs){$(k).hidden=k!==name;$(tabs[k]).setAttribute('aria-selected',k===name)}store.set('klang-tab',name)}
+for(const k in tabs)$(tabs[k]).onclick=()=>show(k);
+show(store.get('klang-tab','radio'));
+
+/* Radio */
+const presets=[
+ {l:'Deutschland',p:'countrycode=DE'},{l:'Venezuela',p:'countrycode=VE'},{l:'Spanien',p:'countrycode=ES'},
+ {l:'Klassik',p:'tag=classical'},{l:'Jazz',p:'tag=jazz'},{l:'Salsa',p:'tag=salsa'},{l:'Pop',p:'tag=pop'},{l:'Nachrichten',p:'tag=news'}];
+$('chips').innerHTML=presets.map((p,i)=>`<button class="chip" data-i="${i}">${esc(p.l)}</button>`).join('');
+$('chips').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;
+  document.querySelectorAll('#chips .chip').forEach(c=>c.classList.toggle('on',c===b));
+  const p=presets[b.dataset.i];load(p.p,p.l)};
+
+async function load(params,title){
+  $('rtitle').textContent=title;$('rlist').innerHTML='<li class="empty">Lädt …</li>';
+  try{
+    const r=await fetch(`${API}/stations/search?${params}&limit=60&hidebroken=true&order=clickcount&reverse=true`);
+    const data=await r.json();
+    // Nur HTTPS-Streams: Safari blockiert unsichere Streams auf einer sicheren Seite
+    stations=data.filter(s=>(s.url_resolved||'').startsWith('https://')).slice(0,40);
+    renderStations();
+  }catch{$('rlist').innerHTML='<li class="empty">Keine Verbindung zum Senderverzeichnis. Bitte später erneut versuchen.</li>'}
+}
+const isFav=s=>favs.some(f=>f.stationuuid===s.stationuuid);
+const artOf=(s)=>s.favicon&&s.favicon.startsWith('https://')?`<img src="${esc(s.favicon)}" alt="" loading="lazy" onerror="this.remove()">`:esc((s.name||'?').trim().slice(0,1).toUpperCase());
+function stationLi(s,i,list){
+  const playing=cur?.kind==='radio'&&cur.st.stationuuid===s.stationuuid;
+  const sub=[s.country,(s.tags||'').split(',').slice(0,3).join(' · ')].filter(Boolean).join(' – ');
+  return `<li class="${playing?'playing':''}"><div class="art">${artOf(s)}</div>
+  <div class="meta" data-play="${i}" data-list="${list}"><b>${esc(s.name.trim())}</b><small>${esc(sub)}</small></div>
+  <button class="ic ${isFav(s)?'fav':''}" data-fav="${i}" data-list="${list}" aria-label="Favorit">${isFav(s)?'★':'☆'}</button></li>`}
+function renderStations(){
+  $('rlist').innerHTML=stations.length?stations.map((s,i)=>stationLi(s,i,'s')).join(''):'<li class="empty">Keine Sender gefunden.</li>'}
+function renderFavs(){
+  $('flist').innerHTML=favs.length?favs.map((s,i)=>stationLi(s,i,'f')).join(''):'<li class="empty">Noch keine Favoriten. Tippe beim Sender auf ☆.</li>'}
+function listClick(e){
+  const p=e.target.closest('[data-play]'),f=e.target.closest('[data-fav]');
+  const src=t=>t.dataset.list==='f'?favs:stations;
+  if(p)playStation(src(p)[p.dataset.play]);
+  if(f){const s=src(f)[f.dataset.fav];
+    favs=isFav(s)?favs.filter(x=>x.stationuuid!==s.stationuuid):[...favs,{stationuuid:s.stationuuid,name:s.name,url_resolved:s.url_resolved,favicon:s.favicon,country:s.country,tags:s.tags}];
+    store.set('klang-favs',favs);renderStations();renderFavs();toast(isFav(s)?'Zu Favoriten hinzugefügt':'Aus Favoriten entfernt')}}
+$('rlist').onclick=listClick;$('flist').onclick=listClick;
+$('sform').onsubmit=e=>{e.preventDefault();const q=$('q').value.trim();if(!q)return;
+  document.querySelectorAll('#chips .chip').forEach(c=>c.classList.remove('on'));
+  load('name='+encodeURIComponent(q),`Suche: ${q}`)};
+
+function playStation(s){
+  cur={kind:'radio',st:s};
+  au.src=s.url_resolved;start();
+  setNow(s.name.trim(),'Live-Radio',true);
+  renderStations();renderFavs();renderTracks();
+  fetch(`${API}/url/${s.stationuuid}`).catch(()=>{});  // zählt den Klick beim Verzeichnis
+}
+
+/* Eigene Musik (IndexedDB) */
+let db=null;
+function openDB(){return new Promise(res=>{try{const r=indexedDB.open('klang',1);
+  r.onupgradeneeded=()=>r.result.createObjectStore('tracks',{keyPath:'id'});
+  r.onsuccess=()=>res(r.result);r.onerror=()=>res(null)}catch{res(null)}})}
+const tx=(mode)=>db.transaction('tracks',mode).objectStore('tracks');
+async function loadTracks(){db=await openDB();if(!db){renderTracks();return}
+  const r=tx('readonly').getAll();r.onsuccess=()=>{tracks=r.result.sort((a,b)=>a.added-b.added);renderTracks()}}
+$('files').onchange=async e=>{
+  const fl=[...e.target.files];let n=0;
+  for(const f of fl){const t={id:Date.now()+'-'+Math.random().toString(36).slice(2),name:f.name.replace(/\.[^.]+$/,''),type:f.type,blob:f,added:Date.now()+n++};
+    tracks.push(t);if(db){try{tx('readwrite').put(t)}catch{}}}
+  e.target.value='';renderTracks();toast(`${fl.length} Titel hinzugefügt`)};
+function renderTracks(){
+  $('mcount').textContent=tracks.length?`Bibliothek · ${tracks.length} Titel`:'Bibliothek';
+  $('mlist').innerHTML=tracks.length?tracks.map((t,i)=>{
+    const playing=cur?.kind==='music'&&cur.i===i;
+    return `<li class="${playing?'playing':''}"><div class="art">${playing?'▶':'♪'}</div>
+    <div class="meta" data-t="${i}"><b>${esc(t.name)}</b><small>${esc((t.type||'Audio').replace('audio/','').toUpperCase())}</small></div>
+    <button class="ic" data-del="${i}" aria-label="Entfernen">✕</button></li>`}).join('')
+   :'<li class="empty">Noch keine Musik. Füge oben Titel hinzu.</li>';
+  $('shuffle').textContent='Zufällig: '+(shuffle?'an':'aus');$('shuffle').classList.toggle('on',shuffle)}
+$('mlist').onclick=e=>{
+  const p=e.target.closest('[data-t]'),d=e.target.closest('[data-del]');
+  if(p)playTrack(+p.dataset.t);
+  if(d){const i=+d.dataset.del,t=tracks[i];
+    if(cur?.kind==='music'){if(cur.i===i){au.pause();cur=null;setNow('Nichts läuft','Wähle einen Sender oder einen Titel')}else if(cur.i>i)cur.i--}
+    tracks.splice(i,1);if(db){try{tx('readwrite').delete(t.id)}catch{}}renderTracks()}};
+$('shuffle').onclick=()=>{shuffle=!shuffle;store.set('klang-shuffle',shuffle);renderTracks()};
+let objUrl=null;
+function playTrack(i){
+  if(!tracks[i])return;
+  cur={kind:'music',i};
+  if(objUrl)URL.revokeObjectURL(objUrl);
+  objUrl=URL.createObjectURL(tracks[i].blob);
+  au.src=objUrl;start();
+  setNow(tracks[i].name,'Meine Musik',false);
+  renderTracks();renderStations();renderFavs()}
+function step(d){if(cur?.kind!=='music'||!tracks.length)return;
+  let i=shuffle&&tracks.length>1?(()=>{let r;do r=Math.floor(Math.random()*tracks.length);while(r===cur.i);return r})():(cur.i+d+tracks.length)%tracks.length;
+  playTrack(i)}
+au.onended=()=>{if(cur?.kind==='music')step(1)};
+
+/* Player */
+function start(){const p=au.play();if(p)p.catch(()=>{setBtn();toast('Wiedergabe nicht möglich – Sender evtl. offline')})}
+function setNow(title,sub,live){
+  $('ptitle').textContent=title;$('psub').innerHTML=(live?'<span class="live">LIVE</span>':'')+esc(sub);
+  $('part').textContent=live?'📻':'♪';
+  $('prev').disabled=$('next').disabled=!(cur?.kind==='music');
+  $('seek').hidden=!(cur?.kind==='music');
+  if('mediaSession' in navigator){try{navigator.mediaSession.metadata=new MediaMetadata({title,artist:live?'Live-Radio':'Meine Musik',album:'Klang'})}catch{}}}
+function setBtn(){$('play').textContent=au.paused?'▶':'⏸';$('play').setAttribute('aria-label',au.paused?'Abspielen':'Pause')}
+au.onplay=au.onpause=setBtn;
+au.onwaiting=()=>{if(cur)$('time').textContent='Puffert …'};
+au.onerror=()=>{if(cur)toast('Dieser Stream funktioniert gerade nicht')};
+$('play').onclick=()=>{if(!cur){toast('Wähle zuerst einen Sender oder Titel');return}au.paused?start():au.pause()};
+$('prev').onclick=()=>{if(au.currentTime>3)au.currentTime=0;else step(-1)};
+$('next').onclick=()=>step(1);
+const fmt=s=>isFinite(s)?`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`:'';
+au.ontimeupdate=()=>{
+  if(cur?.kind==='music'){const d=au.duration;$('time').textContent=`${fmt(au.currentTime)} / ${fmt(d)}`;if(isFinite(d)&&!seeking)$('seek').value=au.currentTime/d*100}
+  else if(cur)$('time').textContent='Live · '+fmt(au.currentTime)};
+let seeking=false;
+$('seek').oninput=()=>{seeking=true};
+$('seek').onchange=()=>{if(isFinite(au.duration))au.currentTime=$('seek').value/100*au.duration;seeking=false};
+if('mediaSession' in navigator){const ms=navigator.mediaSession;
+  const h=(a,f)=>{try{ms.setActionHandler(a,f)}catch{}};
+  h('play',()=>start());h('pause',()=>au.pause());
+  h('previoustrack',()=>step(-1));h('nexttrack',()=>step(1));}
+
+/* Schlaftimer */
+const sleeps=[0,15,30,60];let si=0,sleepT=null;
+$('sleep').onclick=()=>{si=(si+1)%sleeps.length;clearTimeout(sleepT);
+  const m=sleeps[si];$('sleep').textContent='Schlaftimer: '+(m?m+' Min.':'aus');
+  if(m){sleepT=setTimeout(()=>{au.pause();si=0;$('sleep').textContent='Schlaftimer: aus';toast('Schlaftimer: gestoppt')},m*60000);toast(`Stoppt in ${m} Minuten`)}};
+
+renderFavs();loadTracks();
+document.querySelector('#chips .chip').click();
+}
+</script>
+</body>
+</html>
