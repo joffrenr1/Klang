@@ -20,7 +20,7 @@ header{background:var(--acc);color:var(--acc-ink);padding:20px 18px 0}
 h1{margin:0;font-size:40px;line-height:1.05;font-weight:700;letter-spacing:-.02em}
 header p{margin:4px 0 14px;opacity:.9}
 nav{display:flex;gap:6px}
-nav button{flex:1;font:inherit;font-weight:500;border:0;padding:12px;border-radius:12px 12px 0 0;background:rgba(0,0,0,.15);color:inherit;min-height:48px}
+nav button{flex:1;font:inherit;font-size:14px;font-weight:500;line-height:1.2;border:0;padding:10px 4px;border-radius:12px 12px 0 0;background:rgba(0,0,0,.15);color:inherit;min-height:48px}
 nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
 main{max-width:760px;margin:0 auto;padding:16px 16px 200px}
 section[hidden]{display:none}
@@ -62,6 +62,11 @@ li.playing{background:color-mix(in srgb,var(--acc) 14%,transparent)}
 .note{font-size:13px;color:var(--mute);margin-top:18px}
 #toast{position:fixed;left:50%;bottom:170px;transform:translateX(-50%);background:var(--acc);color:#fff;padding:10px 16px;border-radius:12px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;text-align:center}
 #toast.show{opacity:1}
+.vname{width:100%;font:inherit;font-weight:500;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);padding:2px 0;font-size:16px}
+.ic:disabled{opacity:.5}
+.busy .art{animation:pulse 1s infinite alternate}
+@keyframes pulse{to{opacity:.35}}
+@media(prefers-reduced-motion:reduce){.busy .art{animation:none}}
 @media(prefers-reduced-motion:reduce){#toast{transition:none}}
 </style>
 </head>
@@ -73,6 +78,7 @@ li.playing{background:color-mix(in srgb,var(--acc) 14%,transparent)}
     <button role="tab" id="t-radio" aria-selected="true">Radio</button>
     <button role="tab" id="t-music" aria-selected="false">Meine Musik</button>
     <button role="tab" id="t-fav" aria-selected="false">Favoriten</button>
+    <button role="tab" id="t-video" aria-selected="false">Aus Video</button>
   </nav>
 </header>
 
@@ -103,6 +109,17 @@ li.playing{background:color-mix(in srgb,var(--acc) 14%,transparent)}
   <section id="fav" hidden>
     <h2>Gespeicherte Sender</h2>
     <ul id="flist"></ul>
+  </section>
+
+  <section id="video" hidden>
+    <label class="drop">
+      <input type="file" id="vfiles" accept="video/*,.mp4,.mov,.m4v" multiple>
+      <b>+ Video auswählen</b>
+      <small>Bildschirmaufnahmen, WhatsApp-Videos … aus Fotos oder Dateien. Der Ton wird ohne Qualitätsverlust als M4A gespeichert. Alles passiert auf deinem Telefon – nichts wird hochgeladen.</small>
+    </label>
+    <h2>Extrahierter Ton</h2>
+    <ul id="vlist"><li class="empty">Noch nichts extrahiert.</li></ul>
+    <p class="note">＋ fügt den Ton zu „Meine Musik“ hinzu, ⤓ speichert ihn in der Dateien-App. Den Namen kannst du vorher antippen und ändern.</p>
   </section>
 
   <p class="note">Läuft auch bei gesperrtem Bildschirm weiter; Steuerung über den Sperrbildschirm. Senderdaten: radio-browser.info.</p>
@@ -138,7 +155,7 @@ let cur=null;           // {kind:'radio',st} | {kind:'music',i}
 let shuffle=store.get('klang-shuffle',false);
 
 /* Tabs */
-const tabs={radio:'t-radio',music:'t-music',fav:'t-fav'};
+const tabs={radio:'t-radio',music:'t-music',fav:'t-fav',video:'t-video'};
 function show(name){for(const k in tabs){$(k).hidden=k!==name;$(tabs[k]).setAttribute('aria-selected',k===name)}store.set('klang-tab',name)}
 for(const k in tabs)$(tabs[k]).onclick=()=>show(k);
 show(store.get('klang-tab','radio'));
@@ -202,10 +219,13 @@ function openDB(){return new Promise(res=>{try{const r=indexedDB.open('klang',1)
 const tx=(mode)=>db.transaction('tracks',mode).objectStore('tracks');
 async function loadTracks(){db=await openDB();if(!db){renderTracks();return}
   const r=tx('readonly').getAll();r.onsuccess=()=>{tracks=r.result.sort((a,b)=>a.added-b.added);renderTracks()}}
+let addN=0;
+function addTrack(blob,name,type){
+  const t={id:Date.now()+'-'+Math.random().toString(36).slice(2),name,type,blob,added:Date.now()+addN++};
+  tracks.push(t);if(db){try{tx('readwrite').put(t)}catch{}}}
 $('files').onchange=async e=>{
-  const fl=[...e.target.files];let n=0;
-  for(const f of fl){const t={id:Date.now()+'-'+Math.random().toString(36).slice(2),name:f.name.replace(/\.[^.]+$/,''),type:f.type,blob:f,added:Date.now()+n++};
-    tracks.push(t);if(db){try{tx('readwrite').put(t)}catch{}}}
+  const fl=[...e.target.files];
+  for(const f of fl)addTrack(f,f.name.replace(/\.[^.]+$/,''),f.type);
   e.target.value='';renderTracks();toast(`${fl.length} Titel hinzugefügt`)};
 function renderTracks(){
   $('mcount').textContent=tracks.length?`Bibliothek · ${tracks.length} Titel`:'Bibliothek';
@@ -264,6 +284,136 @@ if('mediaSession' in navigator){const ms=navigator.mediaSession;
   h('play',()=>start());h('pause',()=>au.pause());
   h('previoustrack',()=>step(-1));h('nexttrack',()=>step(1));}
 
+/* Aus Video: Ton extrahieren */
+// --- MP4-Audio-Extraktor (Anfang) ---
+// Liest nur die Struktur des Videos (moov) und kopiert die AAC-Daten unverändert
+// in eine neue M4A-Datei – ohne Neukodierung, ohne die ganze Datei in den Speicher zu laden.
+const MP4={
+  str:(dv,o)=>String.fromCharCode(dv.getUint8(o),dv.getUint8(o+1),dv.getUint8(o+2),dv.getUint8(o+3)),
+  boxes(dv,s,e){const out=[];while(s+8<=e){let size=dv.getUint32(s),hdr=8;const type=MP4.str(dv,s+4);
+    if(size===1){size=Number(dv.getBigUint64(s+8));hdr=16}else if(size===0)size=e-s;
+    if(size<hdr||s+size>e)break;out.push({type,s,c:s+hdr,e:s+size});s+=size}return out},
+  find(dv,b,path){let cur=b;for(const t of path.split('/')){cur=MP4.boxes(dv,cur.c,cur.e).find(x=>x.type===t);if(!cur)return null}return cur},
+  async readMoov(file){let pos=0;
+    while(pos+8<=file.size){const dv=new DataView(await file.slice(pos,pos+16).arrayBuffer());
+      let size=dv.getUint32(0),hdr=8;const type=MP4.str(dv,4);
+      if(size===1){size=Number(dv.getBigUint64(8));hdr=16}else if(size===0)size=file.size-pos;
+      if(size<hdr)return null;
+      if(type==='moov')return new DataView(await file.slice(pos,pos+size).arrayBuffer());
+      pos+=size}
+    return null},
+  async extract(file){
+    const dv=await MP4.readMoov(file);if(!dv)throw new Error('nomp4');
+    const moov=MP4.boxes(dv,0,dv.byteLength)[0];
+    const trak=MP4.boxes(dv,moov.c,moov.e).filter(b=>b.type==='trak').find(t=>{
+      const h=MP4.find(dv,t,'mdia/hdlr');return h&&MP4.str(dv,h.c+8)==='soun'});
+    if(!trak)throw new Error('noaudio');
+    const mdhd=MP4.find(dv,trak,'mdia/mdhd'),stbl=MP4.find(dv,trak,'mdia/minf/stbl');
+    const v=dv.getUint8(mdhd.c);
+    const ts=v===1?dv.getUint32(mdhd.c+20):dv.getUint32(mdhd.c+12);
+    const dur=v===1?Number(dv.getBigUint64(mdhd.c+24)):dv.getUint32(mdhd.c+16);
+    const get=t=>MP4.boxes(dv,stbl.c,stbl.e).find(b=>b.type===t);
+    const stsd=get('stsd'),stts=get('stts'),stsz=get('stsz'),stsc=get('stsc'),stco=get('stco')||get('co64');
+    if(!stsd||!stts||!stsz||!stsc||!stco)throw new Error('codec');
+    if(MP4.str(dv,stsd.c+12)!=='mp4a')throw new Error('codec');
+    // Größen aller Samples
+    const fixed=dv.getUint32(stsz.c+4),n=dv.getUint32(stsz.c+8);
+    if(!n)throw new Error('codec');
+    const size=i=>fixed||dv.getUint32(stsz.c+12+i*4);
+    // Chunk-Offsets
+    const nc=dv.getUint32(stco.c+4),wide=stco.type==='co64';
+    const coff=k=>wide?Number(dv.getBigUint64(stco.c+8+k*8)):dv.getUint32(stco.c+8+k*4);
+    const ns=dv.getUint32(stsc.c+4),sc=[];
+    for(let j=0;j<ns;j++)sc.push({first:dv.getUint32(stsc.c+8+j*12),per:dv.getUint32(stsc.c+12+j*12)});
+    // Zusammenhängende Bereiche im Video sammeln
+    const runs=[];let si=0,total=0;
+    for(let k=0,j=0;k<nc&&si<n;k++){
+      while(j+1<sc.length&&sc[j+1].first<=k+1)j++;
+      let o=coff(k);
+      for(let m=0;m<sc[j].per&&si<n;m++,si++){const z=size(si);
+        if(o+z>file.size)throw new Error('broken');
+        const last=runs[runs.length-1];
+        if(last&&last.o+last.n===o)last.n+=z;else runs.push({o,n:z});
+        o+=z;total+=z}}
+    if(si<n)throw new Error('broken');
+    // Neue M4A-Datei schreiben
+    const enc=new TextEncoder();
+    const cat=p=>{let L=0;for(const x of p)L+=x.length;const r=new Uint8Array(L);let i=0;for(const x of p){r.set(x,i);i+=x.length}return r};
+    const u32=x=>{const a=new Uint8Array(4);new DataView(a.buffer).setUint32(0,x);return a};
+    const u16=x=>{const a=new Uint8Array(2);new DataView(a.buffer).setUint16(0,x);return a};
+    const z=k=>new Uint8Array(k);
+    const box=(t,...p)=>{const b=cat(p);return cat([u32(b.length+8),enc.encode(t),b])};
+    const raw=b=>new Uint8Array(dv.buffer,dv.byteOffset+b.s,b.e-b.s);
+    const d32=Math.min(dur,0xffffffff);
+    const matrix=cat([u32(0x10000),z(12),u32(0x10000),z(12),u32(0x40000000)]);
+    const ftyp=box('ftyp',enc.encode('M4A '),u32(0),enc.encode('M4A mp42isom'));
+    const build=off=>box('moov',
+      box('mvhd',u32(0),u32(0),u32(0),u32(ts),u32(d32),u32(0x10000),u16(0x100),z(10),matrix,z(24),u32(2)),
+      box('trak',
+        box('tkhd',u32(3),u32(0),u32(0),u32(1),u32(0),u32(d32),z(8),u16(0),u16(0),u16(0x100),u16(0),matrix,u32(0),u32(0)),
+        box('mdia',
+          box('mdhd',u32(0),u32(0),u32(0),u32(ts),u32(d32),u16(0x55c4),u16(0)),
+          box('hdlr',u32(0),u32(0),enc.encode('soun'),z(12),enc.encode('SoundHandler\0')),
+          box('minf',
+            box('smhd',u32(0),u16(0),u16(0)),
+            box('dinf',box('dref',u32(0),u32(1),box('url ',u32(1)))),
+            box('stbl',raw(stsd),raw(stts),raw(stsz),
+              box('stsc',u32(0),u32(1),u32(1),u32(n),u32(1)),
+              box('stco',u32(0),u32(1),u32(off)))))));
+    const len=build(0).length,off=ftyp.length+len+8;
+    if(off+total>0xffffffff)throw new Error('big');
+    const parts=[ftyp,build(off),u32(total+8),enc.encode('mdat'),...runs.map(r=>file.slice(r.o,r.o+r.n))];
+    return {blob:new Blob(parts,{type:'audio/mp4'}),ext:'m4a',secs:dur/ts}}
+};
+// --- MP4-Audio-Extraktor (Ende) ---
+
+// Notlösung für andere Formate: dekodieren und als WAV speichern
+async function toWav(file){
+  if(file.size>300e6)throw new Error('big');
+  const AC=window.AudioContext||window.webkitAudioContext;const ac=new AC();
+  try{
+    const buf=await new Promise((res,rej)=>file.arrayBuffer().then(ab=>{const p=ac.decodeAudioData(ab,res,rej);if(p&&p.then)p.then(res,rej)},rej));
+    const ch=Math.min(buf.numberOfChannels,2),len=buf.length,rate=buf.sampleRate;
+    const out=new DataView(new ArrayBuffer(44+len*ch*2));
+    const w=(o,s)=>{for(let i=0;i<4;i++)out.setUint8(o+i,s.charCodeAt(i))};
+    w(0,'RIFF');out.setUint32(4,36+len*ch*2,true);w(8,'WAVE');w(12,'fmt ');
+    out.setUint32(16,16,true);out.setUint16(20,1,true);out.setUint16(22,ch,true);out.setUint32(24,rate,true);
+    out.setUint32(28,rate*ch*2,true);out.setUint16(32,ch*2,true);out.setUint16(34,16,true);w(36,'data');out.setUint32(40,len*ch*2,true);
+    const data=[...Array(ch)].map((_,c)=>buf.getChannelData(c));let o=44;
+    for(let i=0;i<len;i++)for(let c=0;c<ch;c++){const s=Math.max(-1,Math.min(1,data[c][i]));out.setInt16(o,s<0?s*0x8000:s*0x7fff,true);o+=2}
+    return {blob:new Blob([out],{type:'audio/wav'}),ext:'wav',secs:buf.duration}}
+  finally{try{ac.close()}catch{}}}
+
+const vres=[];   // {name,blob,ext,secs,added}
+const mb=b=>(b/1e6).toFixed(b<1e7?1:0).replace('.',',')+' MB';
+function renderVres(busy){
+  const items=vres.map((r,i)=>`<li><div class="art">♪</div>
+    <div class="meta"><input class="vname" data-name="${i}" value="${esc(r.name)}" aria-label="Name" enterkeyhint="done"><small>${fmt(r.secs)} · ${mb(r.blob.size)} · ${r.ext.toUpperCase()}</small></div>
+    <button class="ic" data-add="${i}" aria-label="Zu Meine Musik hinzufügen" ${r.added?'disabled':''}>${r.added?'✓':'＋'}</button>
+    <button class="ic" data-save="${i}" aria-label="In Dateien speichern">⤓</button></li>`);
+  if(busy)items.unshift(`<li class="busy"><div class="art">♪</div><div class="meta"><b>${esc(busy)}</b><small>Ton wird extrahiert …</small></div></li>`);
+  $('vlist').innerHTML=items.length?items.join(''):'<li class="empty">Noch nichts extrahiert.</li>'}
+const vErr={nomp4:'Kein MP4/MOV-Video',noaudio:'Dieses Video hat keinen Ton',big:'Video zu groß',broken:'Video scheint beschädigt'};
+$('vfiles').onchange=async e=>{
+  const fl=[...e.target.files];e.target.value='';
+  for(const f of fl){const name=f.name.replace(/\.[^.]+$/,'')||'Audio';
+    renderVres(name);
+    try{let r;
+      try{r=await MP4.extract(f)}
+      catch(err){if(err.message==='noaudio')throw err;r=await toWav(f)}
+      vres.unshift({name,...r,added:false});toast('Ton extrahiert')}
+    catch(err){toast(`${name}: ${vErr[err.message]||'Konnte keinen Ton lesen'}`)}}
+  renderVres()};
+$('vlist').oninput=e=>{const i=e.target.dataset.name;if(i!=null)vres[i].name=e.target.value};
+$('vlist').onclick=async e=>{
+  const a=e.target.closest('[data-add]'),s=e.target.closest('[data-save]');
+  if(a){const r=vres[a.dataset.add];addTrack(r.blob,r.name.trim()||'Audio',r.blob.type);r.added=true;renderTracks();renderVres();toast('Zu „Meine Musik“ hinzugefügt')}
+  if(s){const r=vres[s.dataset.save];const fn=(r.name.trim()||'Audio').replace(/[\\/:*?"<>|]/g,'')+'.'+r.ext;
+    const file=new File([r.blob],fn,{type:r.blob.type});
+    if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file]})}catch{}return}
+    const url=URL.createObjectURL(r.blob),l=document.createElement('a');l.href=url;l.download=fn;document.body.append(l);l.click();l.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),60000)}};
+
 /* Schlaftimer */
 const sleeps=[0,15,30,60];let si=0,sleepT=null;
 $('sleep').onclick=()=>{si=(si+1)%sleeps.length;clearTimeout(sleepT);
@@ -271,6 +421,9 @@ $('sleep').onclick=()=>{si=(si+1)%sleeps.length;clearTimeout(sleepT);
   if(m){sleepT=setTimeout(()=>{au.pause();si=0;$('sleep').textContent='Schlaftimer: aus';toast('Schlaftimer: gestoppt')},m*60000);toast(`Stoppt in ${m} Minuten`)}};
 
 renderFavs();loadTracks();
+/* Offline: App auf dem Telefon zwischenspeichern */
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+try{navigator.storage?.persist?.()}catch{}
 document.querySelector('#chips .chip').click();
 }
 </script>
