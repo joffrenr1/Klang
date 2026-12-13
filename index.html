@@ -66,6 +66,12 @@ li.playing{background:color-mix(in srgb,var(--acc) 14%,transparent)}
 .note{font-size:13px;color:var(--mute);margin-top:18px}
 #toast{position:fixed;z-index:20;left:50%;bottom:220px;transform:translateX(-50%);background:var(--acc);color:#fff;padding:10px 16px;border-radius:12px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;text-align:center}
 #toast.show{opacity:1}
+#voice{position:fixed;z-index:21;left:50%;bottom:220px;transform:translateX(-50%);background:var(--card);color:var(--ink);border:2px solid var(--acc);padding:12px 18px;border-radius:14px;opacity:0;pointer-events:none;max-width:90vw;text-align:center;font-weight:500;box-shadow:0 6px 24px rgba(0,0,0,.25)}
+#voice.show{opacity:1}
+#player .pb.mic{font-size:20px}
+@media(max-width:420px){#player .top{gap:6px}#player .top>.art{display:none}#player .pb{width:42px}}
+#player .pb.mic.on{background:#e5322d;color:#fff;border-radius:50%;animation:pulse .8s infinite alternate}
+@media(prefers-reduced-motion:reduce){#player .pb.mic.on{animation:none}}
 .vname{width:100%;font:inherit;font-weight:500;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);padding:2px 0;font-size:16px}
 .ic:disabled{opacity:.5}
 .tools{display:flex;align-items:center;gap:6px;max-width:760px;margin:0 auto;width:100%;flex-wrap:wrap}
@@ -206,6 +212,7 @@ li.panel{flex-direction:column;align-items:stretch;gap:8px;padding:6px 8px 14px}
     <p class="note">Quinten rein gestimmt (3:2) vom A aus. Metronom und Stimmton klingen auch, wenn der Stummschalter an ist.</p>
   </section>
 
+  <p class="note"><b>🎤 Sprachsteuerung (auf Spanisch):</b> unten im Player tippen und z. B. sagen: „música clásica“, „algo latino“, „música para dormir“ (Schlaftimer 30 Min.), „meditación 15 minutos“, „radio eins“, „mi lista Übung“, „mis grabaciones“, „otra“, „pausa“, „sigue“, „más lento“, „apaga en 20 minutos“. Braucht Internet; die Spracherkennung läuft über Apple.</p>
   <p class="note">Läuft auch bei gesperrtem Bildschirm weiter; Steuerung über den Sperrbildschirm. Senderdaten: radio-browser.info.</p>
 </main>
 
@@ -213,6 +220,7 @@ li.panel{flex-direction:column;align-items:stretch;gap:8px;padding:6px 8px 14px}
   <div class="top">
     <div class="art" id="part">♪</div>
     <div class="meta"><b id="ptitle">Nichts läuft</b><small id="psub">Wähle einen Sender oder einen Titel</small></div>
+    <button class="pb mic" id="mic" aria-label="Sprechen">🎤</button>
     <button class="pb" id="prev" aria-label="Zurück" disabled>⏮</button>
     <button class="pb main" id="play" aria-label="Abspielen">▶</button>
     <button class="pb" id="next" aria-label="Weiter" disabled>⏭</button>
@@ -229,6 +237,7 @@ li.panel{flex-direction:column;align-items:stretch;gap:8px;padding:6px 8px 14px}
   <div class="bar2"><span id="time"></span><button id="sleep">Schlaftimer: aus</button></div>
 </div>
 <div id="toast" role="status"></div>
+<div id="voice" role="status" aria-live="polite"></div>
 <div id="eqs" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="eqt">
   <div class="sheet-in">
     <h3 id="eqt">Equalizer</h3>
@@ -320,7 +329,7 @@ function renderFavs(){
 function listClick(e){
   const p=e.target.closest('[data-play]'),f=e.target.closest('[data-fav]');
   const src=t=>t.dataset.list==='f'?favs:stations;
-  if(p)playStation(src(p)[p.dataset.play]);
+  if(p){rq={list:src(p),i:+p.dataset.play};skips=0;playStation(src(p)[p.dataset.play])}
   if(f){const s=src(f)[f.dataset.fav];
     favs=isFav(s)?favs.filter(x=>x.stationuuid!==s.stationuuid):[...favs,{stationuuid:s.stationuuid,name:s.name,url_resolved:s.url_resolved,favicon:s.favicon,country:s.country,tags:s.tags}];
     store.set('klang-favs',favs);renderStations();renderFavs();toast(isFav(s)?'Zu Favoriten hinzugefügt':'Aus Favoriten entfernt')}}
@@ -330,7 +339,8 @@ $('sform').onsubmit=e=>{e.preventDefault();const q=$('q').value.trim();if(!q)ret
   load('name='+encodeURIComponent(q),`Suche: ${q}`)};
 
 function playStation(s){
-  cur={kind:'radio',st:s};
+  if(rq){const i=rq.list.findIndex(x=>x.stationuuid===s.stationuuid);if(i<0)rq=null;else rq.i=i}
+  delete s._failed;cur={kind:'radio',st:s};
   useEl(ar);ar.src=s.url_resolved;ab={a:null,b:null};renderAB();applyRate();start();
   setNow(s.name.trim(),'Live-Radio',true);
   renderStations();renderFavs();renderTracks();
@@ -461,6 +471,7 @@ function playTrack(id,fresh){
   setNow(t.name,'Meine Musik',false);
   renderTracks();renderStations();renderFavs()}
 function step(d){
+  if(cur?.kind==='radio'&&rq&&rq.list.length){const i=(rq.i+d+rq.list.length)%rq.list.length;playStation(rq.list[i]);return}
   if(cur?.kind!=='music')return;
   if(!queue.includes(cur.id))queue=viewTracks().map(x=>x.id);
   queue=queue.filter(byId);if(!queue.length)return;
@@ -502,22 +513,31 @@ $('bimp').onchange=async e=>{
   catch{toast('Das ist keine Klang-Sicherung')}};
 
 /* Player */
-function start(){const p=au.play();if(p)p.catch(()=>{setBtn();toast('Wiedergabe nicht möglich – Sender evtl. offline')})}
+function start(){const el=au,st=cur?.st;const p=el.play();if(p)p.catch(err=>{setBtn();
+  if(err&&err.name==='AbortError')return;
+  if(el===ar&&(radioFail(st)||(st&&(st._failed||cur?.st!==st))))return;
+  toast(err&&err.name==='NotAllowedError'?'Bitte einmal ▶ tippen – iOS hat den automatischen Start blockiert':'Wiedergabe nicht möglich – Sender evtl. offline')})}
+// Sender aus einer Liste antwortet nicht → automatisch der nächste
+function radioFail(st){
+  if(!st||cur?.kind!=='radio'||cur.st!==st||!rq||rq.list.length<2||skips>=6)return false;
+  if(st._failed)return true;st._failed=1;skips++;toast('Sender antwortet nicht – nächster …');step(1);return true}
 function setNow(title,sub,live){
   $('ptitle').textContent=title;$('psub').innerHTML=(live?'<span class="live">LIVE</span>':'')+esc(sub);
   $('part').textContent=live?'📻':'♪';
   const m=cur?.kind==='music';
-  $('prev').disabled=$('next').disabled=!m;
+  $('prev').disabled=$('next').disabled=!canStep();
   $('seek').hidden=$('tools').hidden=!m;
   if('mediaSession' in navigator){try{navigator.mediaSession.metadata=new MediaMetadata({title,artist:live?'Live-Radio':'Meine Musik',album:'Klang'})}catch{}}}
 function setBtn(){$('play').textContent=au.paused?'▶':'⏸';$('play').setAttribute('aria-label',au.paused?'Abspielen':'Pause')}
 function keepPos(){
   if(cur?.kind!=='music')return;const d=au.duration;
   if(isFinite(d)&&d>600&&au.currentTime>10&&au.currentTime<d-5){positions[cur.id]=au.currentTime;savePos()}}
-ar.onplay=setBtn;am.onplay=()=>{setBtn();if(eqNodes&&actx&&actx.state!=='running')actx.resume().catch(()=>{})};
+ar.onplay=setBtn;ar.addEventListener('playing',()=>{skips=0});am.onplay=()=>{setBtn();if(eqNodes&&actx&&actx.state!=='running')actx.resume().catch(()=>{})};
 ar.onpause=am.onpause=e=>{if(e.target===au){setBtn();keepPos()}};
 ar.onwaiting=am.onwaiting=()=>{if(cur)$('time').textContent='Puffert …'};
-ar.onerror=am.onerror=e=>{if(cur&&e.target===au)toast(cur.kind==='radio'?'Dieser Stream funktioniert gerade nicht':'Diese Datei kann nicht abgespielt werden')};
+ar.onerror=am.onerror=e=>{
+  if(e.target===ar&&radioFail(cur?.st))return;
+  if(cur&&e.target===au)toast(cur.kind==='radio'?'Dieser Stream funktioniert gerade nicht':'Diese Datei kann nicht abgespielt werden')};
 $('play').onclick=()=>{if(!cur){toast('Wähle zuerst einen Sender oder Titel');return}au.paused?start():au.pause()};
 $('prev').onclick=()=>{if(au.currentTime>3)au.currentTime=ab.a??0;else step(-1)};
 $('next').onclick=()=>step(1);
@@ -967,11 +987,170 @@ $('pitchA').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;aHz=+b
 $('tvol').oninput=e=>{tVol=+e.target.value;store.set('klang-tvol',tVol);if(tone)tone.g.gain.setTargetAtTime(tVol*0.5,ac().currentTime,0.03)};
 tRender();
 
+/* Sprachsteuerung (Spanisch) */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[¿?¡!.,;:"“”«»()]/g,' ').replace(/\s+/g,' ').trim();
+// Stilrichtungen → Schlagwörter im Senderverzeichnis
+const CATS=[
+  {k:['dormir','sueno','descansar'],l:'Zum Einschlafen',tags:['sleep','relaxation','ambient'],sleep:30},
+  {k:['meditacion','meditar','meditativa'],l:'Meditation',tags:['meditation','ambient'],sleep:30},
+  {k:['relajante','relajarme','relajacion','relax','tranquila','calma','calmada'],l:'Entspannung',tags:['relaxation','relax','chillout']},
+  {k:['estudiar','concentrarme','concentracion','trabajar','lofi'],l:'Konzentration',tags:['lofi','study','ambient']},
+  {k:['barroca','barroco'],l:'Barock',tags:['baroque']},
+  {k:['opera','operas'],l:'Oper',tags:['opera']},
+  {k:['clasica','clasico','sinfonica','orquesta','orquestal'],l:'Klassik',tags:['classical']},
+  {k:['piano'],l:'Klavier',tags:['piano']},
+  {k:['venezolana','venezuela','llanera','joropo'],l:'Venezuela',params:['countrycode=VE']},
+  {k:['salsa'],l:'Salsa',tags:['salsa']},
+  {k:['merengue'],l:'Merengue',tags:['merengue']},
+  {k:['bachata'],l:'Bachata',tags:['bachata']},
+  {k:['reggaeton','regueton','reguetton'],l:'Reggaeton',tags:['reggaeton']},
+  {k:['cumbia','cumbias'],l:'Cumbia',tags:['cumbia']},
+  {k:['bolero','boleros'],l:'Boleros',tags:['bolero','boleros']},
+  {k:['tango','tangos'],l:'Tango',tags:['tango']},
+  {k:['flamenco'],l:'Flamenco',tags:['flamenco']},
+  {k:['latina','latino','latinos','latinas'],l:'Latin',tags:['latin','latino']},
+  {k:['navidad','navidena','navidenas','villancicos'],l:'Weihnachten',tags:['christmas']},
+  {k:['infantil','ninos','infantiles'],l:'Kinder',tags:['children','kids']},
+  {k:['lounge','chill','chillout'],l:'Lounge',tags:['lounge','chillout']},
+  {k:['jazz'],l:'Jazz',tags:['jazz']},
+  {k:['blues'],l:'Blues',tags:['blues']},
+  {k:['rock'],l:'Rock',tags:['rock']},
+  {k:['pop'],l:'Pop',tags:['pop']},
+  {k:['electronica','techno','house'],l:'Elektronisch',tags:['electronic','house']},
+  {k:['noticias'],l:'Nachrichten',params:['tag=news&language=spanish','tag=noticias']}];
+function catOf(t){const w=t.split(' ');return CATS.find(c=>c.k.some(k=>w.includes(k)))}
+const NUMS={'una':1,'un':1,'dos':2,'tres':3,'cinco':5,'diez':10,'quince':15,'veinte':20,'veinticinco':25,'treinta':30,'cuarenta y cinco':45,'cuarenta':40,'sesenta':60,'noventa':90};
+function minsIn(t){
+  if(/hora y media/.test(t))return 90;
+  if(/media hora/.test(t))return 30;
+  const m=t.match(/(\d+)\s*(minutos?|min|horas?)\b/);if(m)return +m[1]*(m[2].startsWith('hora')?60:1);
+  for(const w of Object.keys(NUMS).sort((a,b)=>b.length-a.length)){
+    const mm=t.match(new RegExp('\\b'+w+'\\s+(minutos?|horas?)\\b'));if(mm)return NUMS[w]*(mm[1].startsWith('hora')?60:1)}
+  return 0}
+const FILL=/^(oye |hey |hola |klang |por favor |quiero |quisiera |me gustaria |puedes |podrias |pon |ponme |ponnos |pone |reproduce |reproducir |toca |tocar |escuchar |escucha |oir |algo de |un poco de |musica |de |del |la |el |los |las |un |una |radio |emisora |cancion |lista |mi |mis |para )+/;
+const stripQ=t=>t.replace(FILL,'').replace(/ (por favor|porfa|porfavor)$/,'').replace(/ (durante|por|en)? ?(\d+|media|una|un|quince|veinte|treinta|cuarenta|sesenta|noventa)( y media)? (minutos?|min|horas?|hora)$/,'').trim();
+function bestMatch(arr,q,name=x=>x.name){
+  let best=null,bs=0;const qw=q.split(' ');
+  for(const x of arr){const n=norm(name(x));if(!n)continue;let s=0;
+    if(n===q)s=3;else if(q.length>=3&&n.includes(q))s=2;else if(n.length>=3&&q.includes(n))s=1.5;
+    else{const nw=n.split(' ');const hit=qw.filter(w=>w.length>2&&nw.includes(w)).length;s=hit/Math.max(qw.length,1)>=0.6?1:0}
+    if(s>bs){bs=s;best=x}}
+  return bs>=1?best:null}
+
+// Radio-Warteschlange: ⏭/⏮ und „otra“ springen zum nächsten Sender der Liste
+let rq=null,skips=0;
+const canStep=()=>cur?.kind==='music'||(cur?.kind==='radio'&&rq&&rq.list.length>1);
+async function fetchStations(params,limit=40){
+  const r=await fetch(`${API}/stations/search?${params}&limit=${limit}&hidebroken=true&order=clickcount&reverse=true`);
+  return (await r.json()).filter(s=>(s.url_resolved||'').startsWith('https://'))}
+function showList(list,title){stations=list;$('rtitle').textContent=title;
+  document.querySelectorAll('#chips .chip').forEach(c=>c.classList.remove('on'));renderStations()}
+async function playCategory(c,mins){
+  voiceMsg(`${c.l} wird gesucht …`);
+  const ps=c.params||c.tags.map(t=>'tag='+encodeURIComponent(t));let all=[];
+  await Promise.all(ps.map(p=>fetchStations(p).then(l=>all.push(...l)).catch(()=>{})));
+  const seen=new Set();
+  const list=all.filter(s=>!seen.has(s.stationuuid)&&seen.add(s.stationuuid)).sort((a,b)=>(b.clickcount||0)-(a.clickcount||0)).slice(0,30);
+  if(!list.length){toast(`Keine Sender für „${c.l}“ gefunden`);return}
+  showList(list,c.l+' (per Sprache)');
+  rq={list,i:0};skips=0;playStation(list[0]);
+  const m=mins||c.sleep||0;if(m)setSleep(m,true);
+  toast(`${c.l} · ${list.length} Sender – „otra“ für den nächsten${m?` · Schlaftimer ${m} Min.`:''}`)}
+function playList(pl,mins){
+  const ids=pl.ids.filter(byId);if(!ids.length){toast(`Liste „${pl.name}“ ist leer`);return}
+  view=pl.id;store.set('klang-view',view);openPanel=null;
+  playTrack(shuffle?ids[Math.floor(Math.random()*ids.length)]:ids[0],true);
+  if(mins)setSleep(mins,true);
+  toast(`Liste „${pl.name}“${mins?` · Schlaftimer ${mins} Min.`:''}`)}
+
+function voiceCommand(t,resume){
+  const m=minsIn(t);
+  if(/\b(sin|cancela|cancelar|quita|quitar|desactiva|desactivar)\b.*\btemporizador\b/.test(t)){setSleep(0);resume();toast('Schlaftimer aus');return true}
+  if(m&&!catOf(t)&&/\b(apaga|apagar|apagate|temporizador|detener|deten|para|parar|duerme|termina)\b/.test(t)){setSleep(Math.min(m,600));resume();return true}
+  if(/^(pausa|pausar|pausala|para|parar|paralo|detente|deten|detener|stop|silencio|apaga|apagalo|apagala|apaga la musica|quita la musica)$/.test(t)){au.pause();toast('Pausiert');return true}
+  if(/^(sigue|seguir|continua|continuar|reanuda|reanudar|play|dale)$/.test(t)){if(cur)start();else toast('Es läuft noch nichts');return true}
+  if(/^(la |el )?(siguiente|proxima|proximo|otra|otro|otra emisora|otra cancion|otra radio|cambia|cambiala|cambialo|pasa|salta|siguiente cancion|siguiente emisora)$/.test(t)){if(canStep())step(1);else{toast('Kein nächster Titel');resume()}return true}
+  if(/^(la |el )?anterior$/.test(t)){if(canStep())step(-1);else resume();return true}
+  if(/\bmas (lento|despacio)\b/.test(t)){$('slower').click();resume();return true}
+  if(/\bmas rapido\b/.test(t)){$('faster').click();resume();return true}
+  if(/velocidad normal/.test(t)){setRate(1);resume();return true}
+  return false}
+async function voicePlay(t,searchRadio,resume=()=>{}){
+  const mins=minsIn(t),q=stripQ(t);
+  const c=catOf(t),sm=mins||c?.sleep||0;
+  if(/\b(grabacion|grabaciones|aufnahmen)\b/.test(t)){const p=playlists.find(x=>x.name==='Aufnahmen');if(p)playList(p,mins);else{toast('Noch keine Aufnahmen – im Tab „Studio“ aufnehmen');resume()}return true}
+  // eigene Listen haben Vorrang
+  const pl=playlists.filter(p=>{const n=norm(p.name);return n.length>=2&&` ${t} `.includes(` ${n} `)}).sort((a,b)=>b.name.length-a.name.length)[0];
+  if(pl){playList(pl,sm);return true}
+  if(/^(mi musica|mis canciones|toda mi musica|mi biblioteca|musica mia)$/.test(t)||/^(mi musica|mis canciones|biblioteca)$/.test(q)){
+    if(!tracks.length){toast('Noch keine eigene Musik');return true}
+    view='all';store.set('klang-view',view);playTrack(shuffle?tracks[Math.floor(Math.random()*tracks.length)].id:tracks[0].id,true);if(mins)setSleep(mins,true);return true}
+  if(c){await playCategory(c,mins);return true}
+  if(q.length>=2){
+    const tr=bestMatch(tracks,q);if(tr){playTrack(tr.id,true);if(mins)setSleep(mins,true);return true}
+    const f=bestMatch(favs,q);if(f){rq={list:favs,i:favs.indexOf(f)};skips=0;playStation(f);if(mins)setSleep(mins,true);return true}}
+  if(searchRadio&&q.length>=2){
+    voiceMsg(`Suche Sender „${q}“ …`);
+    const qs=[q];if(/\bradio\b/.test(t))qs.push('radio'+q.replace(/ /g,''),'radio '+q);
+    let all=[];await Promise.all(qs.map(x=>fetchStations('name='+encodeURIComponent(x),30).then(l=>all.push(...l)).catch(()=>{})));
+    const seen=new Set();let list=all.filter(s=>!seen.has(s.stationuuid)&&seen.add(s.stationuuid)).sort((a,b)=>(b.clickcount||0)-(a.clickcount||0));
+    if(!list.length){toast(`Nichts gefunden für „${q}“`);return true}
+    const top=bestMatch(list,q.replace(/ /g,''),s=>s.name.replace(/\s/g,''))||bestMatch(list,q);
+    if(top)list=[top,...list.filter(s=>s!==top)];
+    showList(list,'Suche: '+q);rq={list,i:0};skips=0;playStation(list[0]);if(mins)setSleep(mins,true);return true}
+  return false}
+async function handleVoice(alts,was){
+  const A=[...new Set(alts.map(norm).filter(Boolean))];if(!A.length)return false;
+  const resume=()=>{if(was&&cur)start()};
+  for(const t of A)if(voiceCommand(t,resume))return true;
+  for(const t of A)if(await voicePlay(t,false,resume))return true;
+  return voicePlay(A[0],true,resume)}
+
+// Wiedergabe für später freischalten (iOS erlaubt Ton nur direkt nach einem Tippen)
+const unlocked=new WeakSet();let silentUrl=null;
+ar.addEventListener('playing',()=>unlocked.add(ar));am.addEventListener('playing',()=>unlocked.add(am));
+function unlockEls(){
+  if(!silentUrl){const n=8000,b=new DataView(new ArrayBuffer(44+n*2)),w=(o,s)=>{for(let i=0;i<4;i++)b.setUint8(o+i,s.charCodeAt(i))};
+    w(0,'RIFF');b.setUint32(4,36+n*2,true);w(8,'WAVE');w(12,'fmt ');b.setUint32(16,16,true);b.setUint16(20,1,true);b.setUint16(22,1,true);
+    b.setUint32(24,8000,true);b.setUint32(28,16000,true);b.setUint16(32,2,true);b.setUint16(34,16,true);w(36,'data');b.setUint32(40,n*2,true);
+    silentUrl=URL.createObjectURL(new Blob([b],{type:'audio/wav'}))}
+  for(const el of [ar,am]){
+    if(unlocked.has(el)||!el.paused||el.getAttribute('src'))continue;
+    el.src=silentUrl;el.play().then(()=>{el.pause();unlocked.add(el);if(el.src===silentUrl)el.removeAttribute('src')}).catch(()=>{})}}
+
+let recog=null;
+function voiceMsg(m){const v=$('voice');v.textContent=m;v.classList.add('show')}
+function voiceHide(){$('voice').classList.remove('show')}
+$('mic').onclick=()=>{
+  if(!SR){toast('Spracheingabe wird hier nicht unterstützt – Klang in Safari öffnen');return}
+  if(recog){recog.stop();return}
+  unlockEls();
+  const was=!!cur&&!au.paused;if(was)au.pause();
+  let final=null,heard='';
+  recog=new SR();recog.lang='es-ES';recog.interimResults=true;recog.maxAlternatives=3;recog.continuous=false;
+  $('mic').classList.add('on');$('mic').setAttribute('aria-label','Zuhören beenden');voiceMsg('Ich höre zu … (auf Spanisch)');
+  recog.onresult=e=>{heard='';for(const r of e.results)heard+=r[0].transcript;voiceMsg('„'+heard.trim()+'“');
+    const last=e.results[e.results.length-1];if(last.isFinal)final=Array.from(last,a=>a.transcript)};
+  recog.onerror=e=>{
+    if(e.error==='not-allowed'||e.error==='service-not-allowed')toast('Mikrofon oder Spracherkennung nicht erlaubt (Einstellungen › Safari)');
+    else if(e.error==='network')toast('Spracherkennung braucht Internet');
+    else if(e.error==='no-speech')toast('Nichts gehört – nochmal versuchen')};
+  recog.onend=async()=>{
+    recog=null;$('mic').classList.remove('on');$('mic').setAttribute('aria-label','Sprechen');
+    if(!final&&heard)final=[heard];
+    let ok=false;
+    if(final){voiceMsg('„'+final[0].trim()+'“');try{ok=await handleVoice(final,was)}catch{toast('Keine Verbindung – bitte später nochmal')}}
+    setTimeout(voiceHide,ok?1500:0);
+    if(!ok){if(final)toast(`Nicht verstanden: „${final[0].trim()}“`);if(was&&cur)start()}};
+  try{recog.start()}catch{recog=null;$('mic').classList.remove('on');voiceHide();if(was)start()}};
+
 /* Schlaftimer */
-const sleeps=[0,15,30,60];let si=0,sleepT=null;
-$('sleep').onclick=()=>{si=(si+1)%sleeps.length;clearTimeout(sleepT);
-  const m=sleeps[si];$('sleep').textContent='Schlaftimer: '+(m?m+' Min.':'aus');
-  if(m){sleepT=setTimeout(()=>{au.pause();si=0;$('sleep').textContent='Schlaftimer: aus';toast('Schlaftimer: gestoppt')},m*60000);toast(`Stoppt in ${m} Minuten`)}};
+const sleeps=[0,15,30,45,60,90];let sleepM=0,sleepT=null;
+function setSleep(m,quiet){
+  clearTimeout(sleepT);sleepM=m;$('sleep').textContent='Schlaftimer: '+(m?m+' Min.':'aus');
+  if(m){sleepT=setTimeout(()=>{au.pause();sleepM=0;$('sleep').textContent='Schlaftimer: aus';toast('Schlaftimer: gestoppt')},m*60000);if(!quiet)toast(`Stoppt in ${m} Minuten`)}}
+$('sleep').onclick=()=>{const i=sleeps.indexOf(sleepM);setSleep(i<0?0:sleeps[(i+1)%sleeps.length])};
 
 renderFavs();loadTracks();
 /* Offline: App auf dem Telefon zwischenspeichern */
